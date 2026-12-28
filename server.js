@@ -2,14 +2,15 @@ import express from 'express';
 import {createServer} from 'node:http';
 import {Server} from 'socket.io';
 import {randomBytes,randomInt} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
 import {options,bonusYahtzee,totals,CATS} from './game.js';
 
 const app=express(),http=createServer(app),io=new Server(http,{maxHttpBufferSize:2000});
 const rooms=new Map(),GRACE=+process.env.GRACE_MS||120000;
 app.disable('x-powered-by');
 app.get('/health',(_,r)=>r.send('ok'));
-app.use(express.static(new URL('public',import.meta.url).pathname));
-app.get('/room/:code',(_,r)=>r.sendFile(new URL('public/index.html',import.meta.url).pathname));
+app.use(express.static(fileURLToPath(new URL('public',import.meta.url))));
+app.get('/room/:code',(_,r)=>r.sendFile(fileURLToPath(new URL('public/index.html',import.meta.url))));
 
 const fresh=()=>({card:{},extra:0});
 const turnReset=r=>{r.dice=[1,1,1,1,1];r.held=[false,false,false,false,false];r.rolls=0;r.v++;};
