@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {base,options,totals} from './game.js';
+import {io} from 'socket.io-client';
+test('scores, joker en bonus',()=>{
+  assert.equal(base([2,2,3,3,3],'fh'),25);
+  assert.equal(base([1,2,3,4,4],'ss'),30);
+  assert.equal(base([2,3,4,5,6],'ls'),40);
+  assert.equal(base([4,4,4,4,2],'k4'),18);
+  assert.equal(base([4,4,4,4,4],'yz'),50);
+  assert.deepEqual(options([4,4,4,4,4],{yz:50}),{4:20});
+  assert.equal(options([4,4,4,4,4],{yz:50,4:12}).ls,40);
+  assert.equal(totals({6:30,5:25,4:8},100).total,198);
+});
+test('kamer, beurten en reconnect',async t=>{
+  process.env.PORT='3456';await import('./server.js');
+  const all=[];t.after(()=>{all.forEach(s=>s.close());setTimeout(()=>process.exit(),50)});
+  const client=()=>{const s=io('http://localhost:3456',{forceNew:true});all.push(s);s.on('state',x=>s.last=x);return s};
+  const ask=(s,e,d)=>s.timeout(2000).emitWithAck(e,d);
+  const a=client(),b=client();
+  const A=await ask(a,'join',{name:'A',avatar:1});
+  await ask(b,'join',{name:'B',avatar:1,code:A.code});
+  assert.ok((await ask(b,'join',{}).catch(()=>({error:1}))).error);
+  a.emit('act',{type:'start',v:a.last.v});
+  await new Promise(r=>setTimeout(r,200));
+  assert.equal(b.last.phase,'game');
+  assert.notEqual(b.last.players[0].avatar,b.last.players[1].avatar);
+  assert.ok((await ask(b,'act',{type:'roll',v:b.last.v})).error);
+  a.close();await new Promise(r=>setTimeout(r,200));
+  assert.notEqual(b.last.host,A.id);
+  assert.equal((await ask(client(),'join',{code:A.code,token:A.token})).id,A.id);
+});

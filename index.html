@@ -1,44 +1,65 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Yahtzee night</title>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" rel="stylesheet">
+<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Dobbelhuis</title>
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0,#4a2a63,#1b1230 65%) fixed;color:#f6f0e4;font:16px 'Bricolage Grotesque',system-ui,sans-serif}
-main{max-width:1100px;margin:auto;padding:16px}h1{font-size:clamp(3rem,12vw,6rem);margin:6vh 0 16px;line-height:.95}
-button,input{font:inherit;border-radius:12px;border:1px solid #ffffff30;padding:12px 16px;background:#ffffff12;color:inherit}button{cursor:pointer;transition:.15s}button:hover:enabled{transform:translateY(-2px)}button:disabled{opacity:.4;cursor:default}.go{background:#f2b84b;color:#231535;font-weight:800;border:0}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.grid{display:grid;gap:16px}@media(min-width:850px){.grid{grid-template-columns:1fr 1fr}}
-.panel{background:#0e081c88;border-radius:20px;padding:16px;min-width:0}.dice{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:16px 0}
-.die{aspect-ratio:1;padding:12%!important;background:#fff8e8!important;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);box-shadow:0 6px 0 #c9b992;border-radius:22%!important;opacity:1!important}
-.die i{width:75%;aspect-ratio:1;border-radius:50%;place-self:center}.die i.on{background:#2a1a40}.die.held{background:#f2b84b!important;box-shadow:0 0 0 4px #fff;transform:translateY(8px)}
-.roll{animation:r .6s}@keyframes r{30%{transform:rotate(160deg) translateY(-20px)}70%{transform:rotate(320deg)}100%{transform:rotate(360deg)}}
-.big{width:100%;font-size:1.4rem}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:center}td,th{padding:5px;border-bottom:1px solid #ffffff18;white-space:nowrap}td:first-child{text-align:left;position:sticky;left:0;background:#160e28}.cur{background:#f2b84b18}td button{padding:4px 14px;border-color:#f2b84b;color:#f2b84b}
-.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px}.feed{height:180px;overflow:auto;overflow-wrap:anywhere}.fall{position:fixed;top:-40px;font-size:28px;animation:f 2.5s forwards;pointer-events:none}@keyframes f{to{transform:translateY(110vh) rotate(500deg)}}
-#err{position:fixed;bottom:12px;left:12px;right:12px;text-align:center;color:#ffb4bd}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style><main id="app">Connecting…</main><div id="err" role="alert"></div>
+:root{--bg:#17324d;--card:#20415f;--ink:#f6f1e4;--mute:#a9c0d4;--hot:#ffb84d}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% -10%,#2c5b7e,var(--bg) 65%);color:var(--ink);font:16px/1.4 ui-rounded,'Nunito',system-ui,sans-serif;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
+main{max-width:560px;margin:auto;padding:12px 0}h1{font-size:2.6rem;text-align:center;margin:20px 0}
+button,input{font:inherit;border:0;border-radius:12px;padding:12px}button{background:var(--card);color:var(--ink);cursor:pointer}button:disabled{opacity:.45}
+.go{background:var(--hot);color:#2b1a00;font-weight:800;width:100%;margin:6px 0}input{width:100%;margin:6px 0}
+.av{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:8px 0}.av button{font-size:1.4rem;padding:4px}.sel{outline:3px solid var(--hot)}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0}.pl{background:var(--card);border-radius:12px;padding:6px 10px}
+.die{width:min(17vw,84px);aspect-ratio:1;background:var(--ink);padding:9px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);box-shadow:inset 0 -6px #cfc6ad}
+.die i{width:70%;aspect-ratio:1;border-radius:50%;background:var(--bg);place-self:center}.die.held{background:var(--hot);transform:translateY(-7px)}
+.roll{animation:t .55s cubic-bezier(.3,1.5,.6,1)}@keyframes t{0%{transform:translateY(-30px) rotate(-260deg)}}
+table{width:100%;border-collapse:collapse}td,th{padding:7px 4px;border-bottom:1px solid #ffffff1c;text-align:center}td:first-child{text-align:left}
+td button{padding:3px 14px;background:var(--hot);color:#2b1a00}.scroll{overflow-x:auto}#msg{position:fixed;bottom:12px;left:12px;right:12px;text-align:center;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.roll{animation:none}}
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.bg b{position:absolute;width:60vmax;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,var(--c),transparent 65%);animation:drift 28s ease-in-out infinite alternate}
+.bg span{position:absolute;bottom:-12vh;left:var(--x);font-size:var(--s);color:var(--ink);opacity:var(--o);animation:rise var(--t) linear var(--d) infinite}
+@keyframes drift{to{transform:translate(25vw,18vh) scale(1.15)}}@keyframes rise{to{transform:translateY(-130vh) rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.bg *{animation:none!important}.bg span{display:none}}
+</style></head><body><div class="bg" aria-hidden="true"><b style="--c:#ffb84d22;top:-20vmax;left:-20vmax"></b><b style="--c:#5fd0c026;bottom:-25vmax;right:-20vmax;animation-delay:-14s"></b><span style="--x:5%;--s:44px;--o:0.1;--t:38s;--d:-4s">⚄</span><span style="--x:18%;--s:26px;--o:0.07;--t:55s;--d:-30s">⚁</span><span style="--x:34%;--s:70px;--o:0.06;--t:46s;--d:-18s">⚅</span><span style="--x:52%;--s:30px;--o:0.08;--t:60s;--d:-45s">⚂</span><span style="--x:68%;--s:52px;--o:0.09;--t:42s;--d:-9s">⚀</span><span style="--x:82%;--s:24px;--o:0.07;--t:58s;--d:-22s">⚃</span><span style="--x:92%;--s:60px;--o:0.06;--t:50s;--d:-37s">⚄</span></div><main id="app"></main><div id="msg" role="status"></div>
 <script src="/socket.io/socket.io.js"></script><script>
-const $=q=>document.querySelector(q),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let token=localStorage.yt||(localStorage.yt=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')),code=new URLSearchParams(location.search).get('room')||'',S=null,last={},muted=localStorage.mute==='1',audio;
-const io_=io(),act=(type,x)=>io_.emit('act',{type,...x}),err=t=>{$('#err').textContent=t||'';setTimeout(()=>$('#err').textContent='',4000)};
-function join(c){const name=$('#name')?.value.trim()||localStorage.name||'';if(name)localStorage.name=name;io_.emit('join',{code:c,name,token},a=>{if(a.error){err(a.error);S=null;home()}else if(a.needName){code=c;home();err('Enter your name to join.')}else{code=a.code;history.replaceState(0,'','?room='+code)}})}
-function home(){$('#app').innerHTML=`<h1>Yahtzee<br>night</h1><p>Roll with 2 to 8 friends, each on their own screen.</p><div class="row"><input id="name" maxlength="16" placeholder="Your name" aria-label="Your name" value="${esc(localStorage.name||'')}"></div><div class="row"><button class="go" onclick="join('')">Create game</button><button id="quick">Quick play</button></div><div class="row"><input id="code" maxlength="5" placeholder="Room code" aria-label="Room code" value="${esc(code)}"><button onclick="const c=$('#code').value.trim();c?join(c):err('Enter a room code.')">Join game</button></div>`;
-$('#quick').onclick=()=>{join('');setTimeout(share,600)}}
-function share(){const url=location.href;(navigator.share?navigator.share({url}):navigator.clipboard.writeText(url).then(()=>err('Invite link copied'))).catch(()=>err('Copy this link: '+url))}
-function beep(f){if(muted)return;try{audio||=new AudioContext();const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;g.gain.setValueAtTime(.1,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.25);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.25)}catch{}}
-const PIPS=['4','0 8','0 4 8','0 2 6 8','0 2 4 6 8','0 2 3 5 6 8'];
-const CATS=Object.entries({ones:'Ones',twos:'Twos',threes:'Threes',fours:'Fours',fives:'Fives',sixes:'Sixes',k3:'Three of a kind',k4:'Four of a kind',fh:'Full house',ss:'Small straight',ls:'Large straight',yz:'Yahtzee',ch:'Chance'});
-function render(){const typed=$('#msg')?.value||'',focus=document.activeElement?.id,me=S.players.find(p=>p.id===S.you),host=me&&S.host===me.id,cur=S.players[S.turn],mine=S.phase==='game'&&cur===me||S.phase==='game'&&cur.id===S.you;
-const who=p=>`<span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.online?'':' (offline)'}`,rank=[...S.players].sort((a,b)=>b.total-a.total);
-let top;
-if(S.phase==='lobby')top=`<h2>Room ${S.code}</h2>${S.players.map(p=>`<div class="row">${who(p)} <small>${p.id===S.host?'host':p.ready?'ready':'not ready'}</small>${host&&p!==me?`<button onclick="act('kick',{id:'${p.id}'})">Kick</button>`:''}</div>`).join('')}<div class="row">${host?`<button class="go" onclick="act('start')" ${S.players.length>1&&S.players.every(p=>p.ready||p.id===S.host)?'':'disabled'}>Start game</button><label><input type="checkbox" onchange="act('spec')" ${S.allowSpec?'checked':''}> Allow spectators</label>`:me?`<button class="go" onclick="act('ready')">${me.ready?'Not ready':"I'm ready"}</button>`:''}</div>`;
-else if(S.phase==='game')top=`<h2>${mine?'Your turn':who(cur)+'’s turn'}</h2><div class="dice">${S.dice.map((v,i)=>`<button class="die ${S.held[i]?'held':''} ${last.rollId!==S.rollId&&!S.held[i]?'roll':''}" aria-label="Die ${v}${S.held[i]?', held':''}" aria-pressed="${S.held[i]}" onclick="act('hold',{i:${i}})" ${mine&&S.rolls&&S.rolls<3?'':'disabled'}>${[...Array(9)].map((_,j)=>`<i class="${S.rolls&&PIPS[v-1].includes(j)?'on':''}"></i>`).join('')}</button>`).join('')}</div><button class="go big" onclick="act('roll')" ${mine&&S.rolls<3?'':'disabled'}>Roll dice (${3-S.rolls} left)</button><p>${mine&&S.rolls?'Tap dice to hold them, or pick a score.':''}</p>`;
-else top=`<h2>${esc(S.history.at(-1).names)} wins!</h2>${rank.map(p=>`<p>${1+rank.filter(q=>q.total>p.total).length}. ${who(p)}: ${p.total}</p>`).join('')}${host?`<button class="go" onclick="act('rematch')">Rematch</button>`:'<p>Waiting for the host to start a rematch.</p>'}`;
-const row=(label,fn)=>`<tr><td>${label}</td>${S.players.map(p=>`<td class="${S.phase==='game'&&p===cur?'cur':''}">${fn(p)}</td>`).join('')}</tr>`;
-const up=p=>CATS.slice(0,6).reduce((a,[c])=>a+(p.scores[c]||0),0);
-const table=`<div class="panel scroll"><table>${row('',p=>who(p))}${CATS.map(([c,l],i)=>row(l,p=>p.scores[c]??(mine&&p===cur&&c in S.opts?`<button onclick="act('score',{cat:'${c}'})">${S.opts[c]}</button>`:''))+(i===5?row('Upper (63 for bonus)',up)+row('Bonus',p=>up(p)>=63?35:0):'')).join('')}${row('Yahtzee bonus',p=>p.extra)}${row('<b>Total</b>',p=>`<b>${p.total}</b>`)}${row('Rank',p=>1+S.players.filter(q=>q.total>p.total).length)}</table></div>`;
-$('#app').innerHTML=`<div class="row"><b>Room ${S.code}</b><button onclick="share()">Share invite</button><button onclick="muted=!muted;localStorage.mute=muted?'1':'0';render()">${muted?'Sound off':'Sound on'}</button>${me?`<button onclick="confirm('Leave this game? Your scores will be removed.')&&act('leave')">Leave game</button>`:'<span>Spectating</span><button onclick="location.href=\'/\'">Leave</button>'}${host?`<button onclick="confirm('Close the room for everyone?')&&act('close')">Close room</button>`:''}</div>
-${host&&S.phase==='game'&&!cur.online&&!mine?`<button onclick="confirm('Remove this player?')&&act('kick',{id:'${cur.id}'})">Remove offline player</button>`:''}
-<div class="grid"><div><div class="panel">${top}</div><div class="panel"><div class="feed" id="feed">${S.feed.map(f=>`<div>${esc(f.text)}</div>`).join('')}</div>${me?`<form class="row" onsubmit="event.preventDefault();act('chat',{text:$('#msg').value});$('#msg').value=''"><input id="msg" maxlength="200" placeholder="Message" aria-label="Message"><button>Send</button></form><div class="row">${['👏','😂','😱','🔥','🎲'].map(e=>`<button onclick="act('chat',{text:'${e}'})">${e}</button>`).join('')}</div>`:''}</div>${S.history.length?`<div class="panel">Past winners: ${S.history.map(h=>`${esc(h.names)} (${h.score})`).join(', ')}</div>`:''}</div>${table}</div>`;
-$('#msg')&&($('#msg').value=typed);focus==='msg'&&$('#msg')?.focus();$('#feed').scrollTop=1e6;last={rollId:S.rollId,party:S.party}}
-io_.on('state',s=>{const first=!S;S=s;if(!first&&s.rollId!==last.rollId)beep(330);const party=!first&&s.party>last.party;render();if(party){beep(880);for(let i=0;i<40;i++){const e=document.createElement('div');e.className='fall';e.textContent=['🎲','✨','🎉'][i%3];e.style.left=Math.random()*95+'vw';e.style.animationDelay=Math.random()+'s';document.body.append(e);setTimeout(()=>e.remove(),4000)}}});
-io_.on('gone',m=>{S=null;code='';history.replaceState(0,'','/');home();err(m)});
-io_.on('connect',()=>code?join(code):home());io_.on('disconnect',()=>err('Connection lost. Reconnecting…'));
-</script></html>
+const A=['🦊','🐼','🐸','🦁','🐙','🦄','🐧','🐲','🤖','👻','🧙','👽','🐝','🦉','🐳','🧁'];
+const L={1:'Enen',2:'Tweeën',3:'Drieën',4:'Vieren',5:'Vijven',6:'Zessen',k3:'Three of a kind',k4:'Four of a kind',fh:'Full house',ss:'Kleine straat',ls:'Grote straat',yz:'Yahtzee',ch:'Chance'};
+const Q=['Lekker gegooid!','Oei!','Nog eentje!','Geluksvogel!','Yahtzee!'];
+const P={1:[4],2:[2,6],3:[2,4,6],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const $=s=>document.querySelector(s),esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const get=k=>{try{return localStorage.getItem(k)}catch{return null}},set=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+let io_=io(),S,me,code=location.pathname.split('/')[2]||'',avatar=+get('avatar')||0,name_=get('name')||'',sound=get('sound')!=='0',audio,last=0;
+function beep(f,n=1){if(!sound||!audio)return;for(let k=0;k<n;k++){const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+k*.07;o.type='triangle';o.frequency.value=f+k*40;g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.09);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.1)}}
+addEventListener('pointerdown',()=>{audio??=new AudioContext()},{once:true});
+let tm;function toast(t){$('#msg').textContent=t;clearTimeout(tm);tm=setTimeout(()=>$('#msg').textContent='',2500)}
+function join(c){io_.emit('join',{code:c,name:name_,avatar,token:get('t:'+c)},r=>{if(r.error){toast(r.error);return home()}me=r.id;code=r.code;set('t:'+code,r.token);history.replaceState(0,'','/room/'+code)})}
+const act=(type,x={})=>io_.emit('act',{type,v:S.v,...x},r=>r?.error&&toast(r.error));
+function home(){S=null;$('#app').innerHTML=`<h1>🎲 Dobbelhuis</h1><p>Yahtzee met je vrienden. Drie worpen per beurt, klik stenen om ze vast te houden.</p><input id="n" maxlength="16" placeholder="Je naam" value="${esc(name_)}"><div class="av">${A.map((a,i)=>`<button data-av="${i}" class="${i==avatar?'sel':''}">${a}</button>`).join('')}</div>${code?`<button class="go" data-do="join">Meedoen met kamer ${esc(code)}</button>`:''}<button class="go" data-do="new">Privékamer maken</button><input id="c" maxlength="6" placeholder="Roomcode"><button data-do="code">Meedoen met code</button>`}
+function render(){
+  const p=S.players,cur=p.find(x=>x.id===S.turn),mine=S.phase==='game'&&S.turn===me,roll=S.rolls!==last&&S.rolls>0;last=S.rolls;
+  const who=x=>`${A[x.avatar]} ${esc(x.name)}${x.id===S.host?' 👑':''}${x.left?' (weg)':x.online?'':' (offline)'}`;
+  let h=`<div class="row"><button data-do="copy">Kamer ${S.code}: kopieer link</button><button data-do="snd">${sound?'🔊':'🔇'}</button><button data-do="leave">Verlaten</button></div>`;
+  if(S.phase==='lobby') h+=`<div class="row">${p.map(x=>`<span class="pl">${who(x)}</span>`).join('')}</div><p class="row">${p.length} van 8 spelers</p>`+(S.host===me?`<button class="go" data-do="start" ${p.length<2?'disabled':''}>${p.length<2?'Wacht op nog een speler':'Spel starten'}</button>`:'<p class="row">Wachten op de host…</p>');
+  else{
+    if(S.phase==='end'){const best=Math.max(...p.filter(x=>!x.left).map(x=>x.total));h+=`<h1>🎉 ${p.filter(x=>!x.left&&x.total===best).map(who).join(' & ')} wint!</h1><div class="row">${[...p].sort((a,b)=>b.total-a.total).map(x=>`<span class="pl">${who(x)}: ${x.total} (${x.total-best})</span>`).join('')}</div>`+(S.host===me?'<button class="go" data-do="start">Opnieuw spelen</button>':'')}
+    else h+=`<h2 class="row">${mine?'Jouw beurt':who(cur)+' is aan de beurt'}</h2><div class="row">${S.dice.map((d,i)=>`<button aria-label="Dobbelsteen ${d}" aria-pressed="${S.held[i]}" data-hold="${i}" class="die ${S.held[i]?'held':roll?'roll':''}" ${mine?'':'disabled'}>${[...Array(9)].map((_,k)=>P[d].includes(k)?'<i></i>':'<b></b>').join('')}</button>`).join('')}</div><button class="go" data-do="roll" ${mine&&S.rolls<3?'':'disabled'}>Gooien (nog ${3-S.rolls})</button>`;
+    const line=(l,f)=>`<tr><td>${l}</td>${p.map(x=>`<td>${f(x)}</td>`).join('')}</tr>`;
+    h+=`<div class="scroll"><table><tr><th></th>${p.map(x=>`<th>${A[x.avatar]}<br>${esc(x.name)}</th>`).join('')}</tr>${Object.keys(L).map(c=>(c==='k3'?line('Subtotaal',x=>x.up+'/63')+line('Bonus',x=>x.bonus):'')+line(L[c],x=>x.card[c]??(mine&&x.id===me&&c in S.options?`<button data-cat="${c}">${S.options[c]}</button>`:''))).join('')}${line('Yahtzee-bonus',x=>x.extra)}${line('<b>Totaal</b>',x=>`<b>${x.total}</b>`)}</table></div>`;
+    if(roll){beep(220,5);if(new Set(S.dice).size===1){beep(600,8);toast('Yahtzee! 🎉')}}
+  }
+  $('#app').innerHTML=h+`<div class="row">${Q.map((q,i)=>`<button data-q="${i}">${q}</button>`).join('')}</div>`;
+}
+addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;beep(440);
+  if(d.av){avatar=+d.av;set('avatar',avatar);document.querySelectorAll('[data-av]').forEach(x=>x.classList.toggle('sel',x===b));return}
+  if(d.hold)return act('hold',{i:+d.hold});
+  if(d.cat){if(confirm(`${S.options[d.cat]} punten bij ${L[d.cat]} invullen?`))act('score',{cat:d.cat});return}
+  if(d.q)return act('react',{msg:+d.q});
+  if(['new','code','join'].includes(d.do)){name_=$('#n').value.trim();set('name',name_);if(!name_)return toast('Vul eerst je naam in.');const c=d.do==='new'?'':d.do==='join'?code:$('#c').value.trim().toUpperCase();if(d.do==='code'&&!c)return toast('Vul een roomcode in.');return join(c)}
+  if(d.do==='copy')return navigator.clipboard?.writeText(location.href).then(()=>toast('Link gekopieerd'));
+  if(d.do==='snd'){sound=!sound;set('sound',+sound);return render()}
+  if(d.do==='leave'){if(confirm('Kamer verlaten?')){act('leave');location.href='/'}return}
+  if(d.do)act(d.do)});
+io_.on('state',s=>{S=s;render()});io_.on('react',r=>toast(r.name+': '+Q[r.msg]));
+io_.on('connect',()=>{if(code&&get('t:'+code))join(code);else if(!S)home()});
+io_.on('disconnect',()=>toast('Verbinding verbroken, opnieuw verbinden…'));
+io_.on('replaced',()=>toast('Je speelt nu verder in een ander tabblad.'));
+home();
+</script></body></html>

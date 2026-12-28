@@ -1,59 +1,113 @@
-import express from 'express'; import http from 'http'; import fs from 'fs'; import crypto from 'crypto'; import {Server} from 'socket.io';
-const app=express(), srv=http.createServer(app), io=new Server(srv,{maxHttpBufferSize:4096});
-app.get('/',(q,res)=>res.sendFile(new URL('./index.html',import.meta.url).pathname));
-const FILE=process.env.DATA_FILE||'rooms.json', rooms=new Map();
-try{for(const r of JSON.parse(fs.readFileSync(FILE))){r.players.forEach(p=>p.online=false);rooms.set(r.code,r)}}catch{}
-let timer;const save=()=>{clearTimeout(timer);timer=setTimeout(()=>fs.writeFile(FILE,JSON.stringify([...rooms.values()]),()=>{}),300)};
-const CATS=['ones','twos','threes','fours','fives','sixes','k3','k4','fh','ss','ls','yz','ch'];
-const total=p=>{const up=CATS.slice(0,6).reduce((a,c)=>a+(p.scores[c]||0),0);return Object.values(p.scores).reduce((a,b)=>a+b,0)+(up>=63?35:0)+p.extra};
-// Legal categories and their scores, including the official Joker rules
-export function options(scores,d){
- const n=[0,0,0,0,0,0,0];d.forEach(v=>n[v]++);const sum=d.reduce((a,b)=>a+b),max=Math.max(...n),u=[...new Set(d)].sort().join('');
- const joker=max===5&&'yz' in scores;
- const s=[1,2,3,4,5,6].map(i=>n[i]*i).concat(max>=3?sum:0,max>=4?sum:0,joker||(n.includes(3)&&n.includes(2))?25:0,joker||/1234|2345|3456/.test(u)?30:0,joker||/12345|23456/.test(u)?40:0,max===5?50:0,sum);
- let open=CATS.filter(c=>!(c in scores));
- if(joker){const up=CATS[d[0]-1],low=open.filter(c=>CATS.indexOf(c)>5);open=open.includes(up)?[up]:low.length?low:open}
- return Object.fromEntries(open.map(c=>[c,s[CATS.indexOf(c)]]))}
-const turnStart=r=>{r.dice=[1,2,3,4,5];r.held=[false,false,false,false,false];r.rolls=0};
-const log=(r,text,chat)=>{r.feed.push({text,chat});r.feed=r.feed.slice(-60)};
-const view=(r,id)=>({...r,banned:undefined,you:id,players:r.players.map(({token,...p})=>({...p,total:total(p)})),spectators:undefined,opts:r.phase==='game'&&r.rolls?options(r.players[r.turn].scores,r.dice):{}});
-async function push(r){r.touched=Date.now();save();for(const s of await io.in(r.code).fetchSockets())s.emit('state',view(r,s.data.id))}
-function finish(r){if(r.phase!=='game'||!r.players.every(p=>CATS.every(c=>c in p.scores)))return;r.phase='over';const w=[...r.players].sort((a,b)=>total(b)-total(a)),best=total(w[0]),names=w.filter(p=>total(p)===best).map(p=>p.name).join(' & ');r.history.push({names,score:best});log(r,`🏆 ${names} won with ${best}`)}
-function remove(r,p){const i=r.players.indexOf(p);r.players.splice(i,1);log(r,`${p.name} left`);
- if(!r.players.length)return rooms.delete(r.code);
- if(r.host===p.id)r.host=r.players[0].id;
- if(r.phase==='game'){if(i<r.turn)r.turn--;else if(i===r.turn){r.turn%=r.players.length;turnStart(r)}finish(r)}}
-const COLORS=['#f2b84b','#5ec8b0','#ef7d8b','#7fa8ff','#c792ea','#9ccc65','#ff9f68','#4dd0e1'];
-io.on('connection',s=>{
- s.on('join',async(m,ack)=>{if(typeof ack!=='function')return;const name=String(m?.name||'').trim().slice(0,16),token=String(m?.token||'');let code=String(m?.code||'').toUpperCase(),r=rooms.get(code);
-  if(token.length<16)return ack({error:'Reload the page and try again.'});
-  if(code&&!r)return ack({error:'No room with that code. It may have closed.'});
-  if(!r){if(!name)return ack({error:'Enter your name first.'});do code=Array.from({length:5},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[crypto.randomInt(31)]).join('');while(rooms.has(code));
-   r={code,host:null,phase:'lobby',players:[],spectators:[],banned:[],allowSpec:true,feed:[],history:[],turn:0,rollId:0,party:0};turnStart(r);rooms.set(code,r)}
-  if(r.banned.includes(token))return ack({error:'The host removed you from this room.'});
-  let p=r.players.find(p=>p.token===token);
-  if(!p){if(r.phase==='lobby'&&r.players.length<8){if(!name)return ack({needName:true});
-     p={id:crypto.randomUUID(),token,name,color:COLORS.find(c=>!r.players.some(q=>q.color===c)),ready:false,scores:{},extra:0};r.players.push(p);r.host||=p.id;log(r,`${name} joined`)}
-    else if(!r.allowSpec)return ack({error:'This game is full or already started, and spectators are off.'})}
-  if(s.data.code&&s.data.code!==code)s.leave(s.data.code);
-  Object.assign(s.data,{code,token,id:p?.id||null});s.join(code);if(p)p.online=true;ack({code});push(r)});
- s.on('act',async m=>{const r=rooms.get(s.data.code),p=r?.players.find(p=>p.id===s.data.id);if(!p||!m)return;
-  const host=r.host===p.id,mine=r.phase==='game'&&r.players[r.turn]===p;
-  if(m.type==='ready'&&r.phase==='lobby')p.ready=!p.ready;
-  else if(m.type==='start'&&host&&r.phase==='lobby'&&r.players.length>1&&r.players.every(q=>q.ready||q.id===r.host)){r.phase='game';r.turn=0;turnStart(r);log(r,'The game started')}
-  else if(m.type==='roll'&&mine&&r.rolls<3){r.dice=r.dice.map((v,i)=>r.held[i]?v:crypto.randomInt(1,7));r.rolls++;r.rollId++;if(r.dice.every(v=>v===r.dice[0])){r.party++;log(r,`🎉 ${p.name} rolled a Yahtzee!`)}}
-  else if(m.type==='hold'&&mine&&r.rolls>0&&r.rolls<3&&[0,1,2,3,4].includes(m.i))r.held[m.i]=!r.held[m.i];
-  else if(m.type==='score'&&mine&&r.rolls){const o=options(p.scores,r.dice);if(!Object.hasOwn(o,m.cat))return;
-   if(r.dice.every(v=>v===r.dice[0])&&p.scores.yz===50){p.extra+=100;log(r,`✨ ${p.name} earned a 100 point Yahtzee bonus`)}
-   p.scores[m.cat]=o[m.cat];log(r,`${p.name} scored ${o[m.cat]}`);r.turn=(r.turn+1)%r.players.length;turnStart(r);finish(r)}
-  else if(m.type==='chat'){const t=String(m.text||'').trim().slice(0,200);if(!t)return;log(r,`${p.name}: ${t}`,true)}
-  else if(m.type==='spec'&&host){r.allowSpec=!r.allowSpec;if(!r.allowSpec)for(const x of await io.in(r.code).fetchSockets())if(!x.data.id){x.emit('gone','Spectators were turned off.');x.leave(r.code)}}
-  else if(m.type==='rematch'&&host&&r.phase==='over'){r.phase='lobby';r.players.forEach(q=>Object.assign(q,{scores:{},extra:0,ready:false}));turnStart(r)}
-  else if((m.type==='kick'&&host&&m.id!==p.id)||m.type==='leave'){const q=m.type==='leave'?p:r.players.find(q=>q.id===m.id);if(!q)return;if(m.type==='kick')r.banned.push(q.token);
-   for(const x of await io.in(r.code).fetchSockets())if(x.data.id===q.id){x.emit('gone',m.type==='kick'?'The host removed you.':'');x.leave(r.code);x.data.id=null}remove(r,q)}
-  else if(m.type==='close'&&host){io.to(r.code).emit('gone','The host closed the room.');io.socketsLeave(r.code);rooms.delete(r.code);return save()}
-  else return;
-  push(r)});
- s.on('disconnect',async()=>{const r=rooms.get(s.data.code),p=r?.players.find(p=>p.id===s.data.id);if(!p)return;if((await io.in(r.code).fetchSockets()).some(x=>x.data.id===p.id))return;p.online=false;push(r)})});
-setInterval(()=>{for(const [c,r] of rooms)if(Date.now()-r.touched>6*36e5){io.to(c).emit('gone','This room expired.');rooms.delete(c);save()}},6e5);
-srv.listen(process.env.PORT||3000,()=>console.log('http://localhost:'+(process.env.PORT||3000)));
+import express from 'express';
+import {createServer} from 'node:http';
+import {Server} from 'socket.io';
+import {randomBytes,randomInt} from 'node:crypto';
+import {options,bonusYahtzee,totals,CATS} from './game.js';
+
+const app=express(),http=createServer(app),io=new Server(http,{maxHttpBufferSize:2000});
+const rooms=new Map(),GRACE=+process.env.GRACE_MS||120000;
+app.disable('x-powered-by');
+app.get('/health',(_,r)=>r.send('ok'));
+app.use(express.static(new URL('public',import.meta.url).pathname));
+app.get('/room/:code',(_,r)=>r.sendFile(new URL('public/index.html',import.meta.url).pathname));
+
+const fresh=()=>({card:{},extra:0});
+const turnReset=r=>{r.dice=[1,1,1,1,1];r.held=[false,false,false,false,false];r.rolls=0;r.v++;};
+const view=r=>({code:r.code,phase:r.phase,host:r.host,turn:r.turn,dice:r.dice,held:r.held,rolls:r.rolls,v:r.v,
+  options:r.phase==='game'&&r.rolls?options(r.dice,r.players.find(p=>p.id===r.turn).card):{},
+  players:r.players.map(({token,socket,timer,...p})=>({...p,online:!!socket,...totals(p.card,p.extra)}))});
+const send=r=>io.to(r.code).emit('state',view(r));
+const done=p=>p.left||CATS.every(c=>c in p.card);
+function next(r){
+  const i=r.players.findIndex(p=>p.id===r.turn);
+  for(let k=1;k<=r.players.length;k++){
+    const p=r.players[(i+k)%r.players.length];
+    if(!done(p)){r.turn=p.id;return turnReset(r);}
+  }
+  r.phase='end';r.v++;
+}
+function migrate(r){
+  if(!r.players.find(p=>p.id===r.host&&p.socket)) r.host=r.players.find(p=>p.socket)?.id??r.host;
+}
+function remove(r,p){
+  clearTimeout(p.timer);
+  if(r.phase==='game'){p.left=true;p.socket=null;if(r.turn===p.id)next(r);}
+  else r.players.splice(r.players.indexOf(p),1);
+  migrate(r);
+  if(!r.players.some(x=>x.socket||(!x.left&&x.timer&&!x.timer._destroyed))) rooms.delete(r.code);
+  else send(r);
+}
+
+io.on('connection',socket=>{
+  let room,me,hits=0,since=Date.now();
+  socket.use((_,nxt)=>{const t=Date.now();if(t-since>1000){since=t;hits=0;}if(++hits<=15)nxt();});
+
+  socket.on('join',(d,ack)=>{
+    if(typeof ack!=='function'||room) return;
+    const name=String(d?.name??'').trim().slice(0,16);
+    const code=String(d?.code??'').toUpperCase();
+    let r=rooms.get(code);
+    if(code&&!r) return ack({error:'Deze kamer bestaat niet (meer).'});
+    let p=r?.players.find(x=>x.token===d?.token&&!x.left);
+    if(!p){
+      if(!name) return ack({error:'Vul eerst je naam in.'});
+      if(r&&r.phase!=='lobby') return ack({error:'Dit spel is al begonnen.'});
+      if(r&&r.players.length>=8) return ack({error:'Deze kamer is vol.'});
+      if(!r){
+        if(rooms.size>=500) return ack({error:'De server is vol. Probeer het later.'});
+        let c;do c=Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('');while(rooms.has(c));
+        r={code:c,phase:'lobby',players:[],v:0};turnReset(r);rooms.set(c,r);
+      }
+      const used=r.players.map(x=>x.avatar);
+      let avatar=Number.isInteger(d?.avatar)&&d.avatar>=0&&d.avatar<16?d.avatar:0;
+      while(used.includes(avatar)) avatar=(avatar+1)%16;
+      p={id:randomBytes(6).toString('hex'),token:randomBytes(24).toString('hex'),name,avatar,...fresh()};
+      r.players.push(p);r.host??=p.id;
+    }
+    clearTimeout(p.timer);p.timer=null;
+    if(p.socket&&p.socket!==socket){p.socket.emit('replaced');p.socket.disconnect(true);}
+    p.socket=socket;room=r;me=p;socket.join(r.code);migrate(r);
+    ack({id:p.id,token:p.token,code:r.code});send(r);
+  });
+
+  socket.on('act',(a,ack)=>{
+    const r=room,p=me;
+    if(!r||p.socket!==socket) return;
+    const fail=m=>typeof ack==='function'&&ack({error:m});
+    const {type,v,i,cat,msg}=a??{};
+    if(type==='react'){
+      if(Number.isInteger(msg)&&msg>=0&&msg<5) io.to(r.code).emit('react',{name:p.name,msg});
+      return;
+    }
+    if(type==='leave'){socket.leave(r.code);room=null;return remove(r,p);}
+    if(v!==r.v) return fail('Net te laat, probeer opnieuw.');
+    if(type==='start'){
+      if(p.id!==r.host||r.phase==='game') return fail('Alleen de host kan starten.');
+      r.players=r.players.filter(x=>!x.left);
+      if(r.players.length<2) return fail('Je hebt minimaal 2 spelers nodig.');
+      r.players.forEach(x=>Object.assign(x,fresh()));
+      r.phase='game';r.turn=r.players[0].id;turnReset(r);
+    } else {
+      if(r.phase!=='game'||r.turn!==p.id) return fail('Je bent niet aan de beurt.');
+      if(type==='roll'&&r.rolls<3){
+        r.dice=r.dice.map((x,k)=>r.held[k]?x:randomInt(1,7));r.rolls++;r.v++;
+      } else if(type==='hold'&&r.rolls&&r.rolls<3&&Number.isInteger(i)&&i>=0&&i<5){
+        r.held[i]=!r.held[i];r.v++;
+      } else if(type==='score'&&r.rolls){
+        const o=options(r.dice,p.card);
+        if(!Object.hasOwn(o,cat)) return fail('Dit vak mag je nu niet kiezen.');
+        if(bonusYahtzee(r.dice,p.card)) p.extra+=100;
+        p.card[cat]=o[cat];next(r);
+      } else return fail('Dat kan nu niet.');
+    }
+    send(r);
+  });
+
+  socket.on('disconnect',()=>{
+    if(!room||me.socket!==socket) return;
+    const r=room,p=me;p.socket=null;
+    p.timer=setTimeout(()=>{p.timer=null;remove(r,p);},GRACE);
+    migrate(r);send(r);
+  });
+});
+http.listen(process.env.PORT||3000,()=>console.log('Dobbelhuis draait'));
